@@ -36,7 +36,23 @@ jobs:
 
       - name: Install Android packages
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018"
+          echo "=== Default channel (35+) ==="
+          LIST_DEF=$(sdkmanager --list 2>&1 || true)
+          echo "$LIST_DEF" | grep -E "platforms;android-3[5-9]|build-tools;3[5-9]" || true
+          echo "=== Channel 3 / preview (37*) ==="
+          LIST_CH3=$(sdkmanager --list --channel=3 2>&1 || true)
+          echo "$LIST_CH3" | grep -E "platforms;android-37|build-tools;37" || true
+          PLAT=$(echo "$LIST_CH3" | awk '$1 ~ /^platforms;android-37(\.0)?$/{print $1}' | sort -u | head -n 1)
+          [ -n "$PLAT" ] || PLAT=$(echo "$LIST_CH3" | awk '$1 ~ /^platforms;android-37/{print $1}' | sort -u | head -n 1)
+          BT=$(echo "$LIST_CH3" | awk '$1 ~ /^build-tools;37\.0\.0$/{print $1}' | sort -u | head -n 1)
+          [ -n "$BT" ] || BT=$(echo "$LIST_CH3" | awk '$1 ~ /^build-tools;37/{print $1}' | sort -u | tail -n 1)
+          echo "Resolved: PLAT=${PLAT:-MISSING} BT=${BT:-MISSING}"
+          if [ -z "$PLAT" ] || [ -z "$BT" ]; then
+            echo "ERROR: Could not resolve android-37 platform/build-tools. Check the lists above."
+            exit 1
+          fi
+          yes | sdkmanager --channel=3 --licenses > /dev/null || true
+          sdkmanager --channel=3 --install "$PLAT" "$BT" "ndk;27.2.12479018"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
